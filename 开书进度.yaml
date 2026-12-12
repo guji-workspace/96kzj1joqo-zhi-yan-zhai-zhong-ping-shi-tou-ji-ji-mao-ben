@@ -12,7 +12,7 @@ source:
     A: {id: hongloumeng-jimao, what: "上海古籍1981复原影印本（剔除陶洙批注与补抄痕迹）", files: "hongloumeng-jimao_jp2.zip，997 张半叶，827×1170 二值，约 41 回", char_px_est: 40}
     A2: {id: hongloumeng-jimao (jimao_jiangyu_jp2.zip), what: "同为上海古籍1981复原本的另一份扫描（kolistan 版，带出版说明），1013 张，同尺寸", note: "未细比与 A 的差别"}
     B: {id: hongloumeng-jimao-taozhu, what: "国图17522灰度胶片，陶洙补抄本（带陶洙灰色批注、补抄 21-30 回）", files: "jp2.zip 355MB / PDF 617 张对开页，4057×3709 灰度", char_px_est: 150, range: "50 回（1-40、61-70）"}
-    C: {id: 1_20201215_20201215_1626, what: "同 A（1981复原本），高分辨率二值版（与甲戌本同一 IA 条目）", files: "脂硯齋重評石頭記己卯本（存四十一回）_jp2.zip，1011 张半叶，2480×3509 二值，125MB", char_px_est: 125}
+    C: {id: 1_20201215_20201215_1626, what: "同 A（1981复原本），高分辨率二值版（与甲戌本同一 IA 条目）", files: "脂硯齋重評石頭記己卯本（存四十一回）_jp2.zip，1011 张半叶，2480×3509 二值，125MB", char_px_est: 125, note: "像素是 A 的 3 倍，但有效清晰度与 A 相近（疑为 A 类低清源放大后二值化），见经验 12-12 更正"}
   chosen: C   # 用户 12-11 倾向复原本；助手推荐 C（A 的 3 倍分辨率）
   chosen_by: "用户倾向复原本（12-11）；选 C 待确认"
 steps:
