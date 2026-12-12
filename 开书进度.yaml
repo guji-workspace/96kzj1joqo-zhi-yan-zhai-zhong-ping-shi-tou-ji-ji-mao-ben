@@ -5,7 +5,7 @@ title: 脂硯齋重評石頭記（己卯本）
 ws_repo: guji-workspace/96kzj1joqo-zhi-yan-zhai-zhong-ping-shi-tou-ji-ji-mao-ben
 project: HLM
 goal: v0.1
-approvals: {}   # G0 未过：等用户定底本与先行册（见 经验/决定记录.md「待定」）
+approvals: {g0: {on: 2026-12-11, by: Sheldon-C, scope: "底本=A（IA hongloumeng-jimao 复原本 67MB）；先行册只做第1册回1-4；同意按 guji-agent 契约一揽子开书授权（待用户确认一揽子范围，暂按只做读图与书仓文档）"}}
 source:
   root: ia
   candidates:
@@ -13,12 +13,12 @@ source:
     A2: {id: hongloumeng-jimao (jimao_jiangyu_jp2.zip), what: "同为上海古籍1981复原本的另一份扫描（kolistan 版，带出版说明），1013 张，同尺寸", note: "未细比与 A 的差别"}
     B: {id: hongloumeng-jimao-taozhu, what: "国图17522灰度胶片，陶洙补抄本（带陶洙灰色批注、补抄 21-30 回）", files: "jp2.zip 355MB / PDF 617 张对开页，4057×3709 灰度", char_px_est: 150, range: "50 回（1-40、61-70）"}
     C: {id: 1_20201215_20201215_1626, what: "同 A（1981复原本），高分辨率二值版（与甲戌本同一 IA 条目）", files: "脂硯齋重評石頭記己卯本（存四十一回）_jp2.zip，1011 张半叶，2480×3509 二值，125MB", char_px_est: 125, note: "像素是 A 的 3 倍，但有效清晰度与 A 相近（疑为 A 类低清源放大后二值化），见经验 12-12 更正"}
-  chosen: C   # 用户 12-11 倾向复原本；助手推荐 C（A 的 3 倍分辨率）
-  chosen_by: "用户倾向复原本（12-11）；选 C 待确认"
+  chosen: A   # 用户 12-11 定：复原本，用体积小的 A（C 清晰度与 A 相近）
+  chosen_by: Sheldon-C
 steps:
   1a:
     book_index: {status: done, on: 2026-12-12, note: "Book 96kzj1joqo 已存在，资源组 shanghai-1981-restored（A）与 taozhu-original（B）都已挂"}
-    version_choice: {status: pending, note: "G0 待用户定：A 还是 B；先行册哪几册"}
+    version_choice: {status: done, on: 2026-12-11, note: "用户定 A；先行册第1册回1-4"}
   1b:
     ws_repo: {status: done, on: 2026-12-12, note: "relay 建仓；骨架已推 main"}
     db_init: {status: pending}
