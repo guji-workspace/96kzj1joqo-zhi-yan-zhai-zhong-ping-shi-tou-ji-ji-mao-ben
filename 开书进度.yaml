@@ -22,7 +22,9 @@ steps:
   1b:
     ws_repo: {status: done, on: 2026-12-12, note: "relay 建仓；骨架已推 main"}
     db_init: {status: pending}
-  1c: {status: pending, note: "原图登记 R2 前先定底本；回目首叶页表待做"}
+  1c:
+    vol_split: {status: partial, note: "A 下标（0 起）：p1 护官符叶（回4 附叶，错放前页）；p2、p37、p63、p107 为全黑填充页；回1=p3–17，回2=p18–36，回3=p38–62，回4=p64–80（回1–4＝第1册 p3–80）；回5=p81（题诗）/82 起，回6 题诗 p106、正文 p108 起。回首叶有「脂硯齋重評石頭記 第X回」题。其余回待查"}
+    source_register: {status: pending, note: "未登记 R2；先别推库，等一揽子授权确认"}
   1d: {status: pending}
   1e: {status: pending}
   1f: {status: pending}
