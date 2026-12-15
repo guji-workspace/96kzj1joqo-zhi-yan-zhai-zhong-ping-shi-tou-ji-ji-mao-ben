@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""己卯本（1981 复原本 A 版，827×1170 二值）一叶拆两层：正文、侧批（无眉批）。
+"""己卯本（1981 复原本 A 版，827×1170 二值）一叶拆两层：正文、修改（插入、涂改、旁改字；本册无侧批无眉批）。
 用法: JM_JP2=<jp2目录> layers_a.py <输出目录> <下标...>
-输出：NNN.json（列网格＋各层字团外框，原图坐标）、NNN_叠图.png（蓝=正文 红=侧批 灰=其他）"""
+输出：NNN.json（列网格＋各层字团外框，原图坐标）、NNN_叠图.png（蓝=正文 红=修改 灰=其他）"""
 import os, sys, json, glob, numpy as np, cv2
 from PIL import Image
 AX = 14       # 小字团中心离列轴不超过 AX px 算正文笔画
@@ -67,6 +67,6 @@ if __name__ == '__main__':
         rgb[other] = (150, 150, 150); rgb[body] = (30, 60, 220); rgb[side] = (220, 30, 30)
         Image.fromarray(rgb).save(f'{out}/{i:03d}_叠图.png')
         json.dump(dict(page=i, size=list(a.shape[::-1]), cols_x_right_to_left=[[round(c, 1), n] for c, n in cols],
-                       layers={'正文': dict(ink_px=int(body.sum()), boxes=boxes(body)), '侧批': dict(ink_px=int(side.sum()), boxes=boxes(side)), '其他(页码等)': dict(ink_px=int(other.sum()), boxes=boxes(other))}),
+                       layers={'正文': dict(ink_px=int(body.sum()), boxes=boxes(body)), '修改（插入涂改）': dict(ink_px=int(side.sum()), boxes=boxes(side)), '其他(页码等)': dict(ink_px=int(other.sum()), boxes=boxes(other))}),
                   open(f'{out}/{i:03d}.json', 'w', encoding='utf-8'), ensure_ascii=False)
         print(i, 'cols', len(cols), 'body', int(body.sum()), 'side', int(side.sum()))
