@@ -17,7 +17,7 @@ def frame(a):
     keep = np.zeros(n, bool); keep[1:] = st[1:, 4] >= 12            # 去掉 <12 墨点的噪点
     a = keep[lab]
     a[:15] = a[-15:] = 0; a[:, :15] = a[:, -15:] = 0                   # 扫描边缘
-    if a.mean() > 0.5 or a.sum() < 2000:                                            # 全黑填充页
+    if a.mean() > 0.5:                                            # 全黑填充页
         return a, None, []
     # 页码先找：竖向并字（25×9 膨胀）后，矮窄（宽≤32、高≤80）、在页面下部（中心 y>850）的一团
     m = cv2.dilate(a.astype(np.uint8), np.ones((25, 9), np.uint8))
@@ -46,7 +46,7 @@ if __name__ == '__main__':
         a, body, cands = frame(a0)
         pn = cands[0] if cands else None
         im = Image.fromarray(np.where(a0, 0, 255).astype(np.uint8)).convert('RGB'); d = ImageDraw.Draw(im)
-        if body is None: d.text((300, 500), '全黑填充页', fill=(255, 0, 0))
+        if body is None: d.text((300, 500), '空白页（只有页码）', fill=(255, 0, 0))
         else:
           x, y, w, h = body; d.rectangle([x, y, x+w, y+h], outline=(0, 170, 0), width=3)
         for c in cands[1:]:
