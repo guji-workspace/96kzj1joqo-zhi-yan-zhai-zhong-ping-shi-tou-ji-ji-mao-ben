@@ -49,7 +49,10 @@ def split(i):
         if not m.any(): continue
         cx = x + w/2
         d = min((abs(cx-ax) for ax in axes), default=999)
-        if d <= AX and max(w, h) >= 20 and x + w < 760:
+        lo, hi = (min(axes)-45, max(axes)+45) if axes else (0, W)
+        if cx < lo or cx > hi or m.sum() < 25:                  # 列区之外（页码、书口字）或小于 25 墨点的点：其他
+            other[y:y+h, x:x+w] |= m; side[y:y+h, x:x+w] &= ~m
+        elif d <= AX and max(w, h) >= 7:                        # 落在列轴上的小笔画：一、又、日、叠字符号（、〻）等，归正文
             body[y:y+h, x:x+w] |= m; side[y:y+h, x:x+w] &= ~m
     cols = [[round(ax, 1), 0] for ax in axes]
     return a, body, side, other, cols
@@ -61,9 +64,9 @@ if __name__ == '__main__':
     for i in map(int, sys.argv[2:]):
         a, body, side, other, cols = split(i)
         rgb = np.full(a.shape + (3,), 255, np.uint8)
-        rgb[body] = (30, 60, 220); rgb[side] = (220, 30, 30)
+        rgb[other] = (150, 150, 150); rgb[body] = (30, 60, 220); rgb[side] = (220, 30, 30)
         Image.fromarray(rgb).save(f'{out}/{i:03d}_叠图.png')
         json.dump(dict(page=i, size=list(a.shape[::-1]), cols_x_right_to_left=[[round(c, 1), n] for c, n in cols],
-                       layers={'正文': dict(ink_px=int(body.sum()), boxes=boxes(body)), '侧批': dict(ink_px=int(side.sum()), boxes=boxes(side))}),
+                       layers={'正文': dict(ink_px=int(body.sum()), boxes=boxes(body)), '侧批': dict(ink_px=int(side.sum()), boxes=boxes(side)), '其他(页码等)': dict(ink_px=int(other.sum()), boxes=boxes(other))}),
                   open(f'{out}/{i:03d}.json', 'w', encoding='utf-8'), ensure_ascii=False)
         print(i, 'cols', len(cols), 'body', int(body.sum()), 'side', int(side.sum()))
