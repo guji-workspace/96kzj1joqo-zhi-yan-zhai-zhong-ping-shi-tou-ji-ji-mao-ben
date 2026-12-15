@@ -30,14 +30,12 @@ def frame(a):
             cands.append(dict(box=[int(x+4), int(y+12), int(w-8), int(h-24)], ink=ink, k=k))
     # 多个候选时取离页面左右边最近的（页码在书口一侧）
     cands.sort(key=lambda c: min(c['box'][0], W - c['box'][0] - c['box'][2]))
-    rest = a.copy()
-    if cands:
-        x, y, w, h = cands[0]['box']; rest[y-14:y+h+14, x-6:x+w+6] = 0
-    col = rest.sum(0)
-    xr = max(runs(col > 0, 40), key=lambda r: col[r[0]:r[1]+1].sum())
-    row = rest[:, xr[0]:xr[1]+1].sum(1)
-    yr = max(runs(row > 0, 60), key=lambda r: row[r[0]:r[1]+1].sum())
-    body = [int(xr[0]), int(yr[0]), int(xr[1]-xr[0]+1), int(yr[1]-yr[0]+1)]
+    # 正文框：同一膨胀图里高 >80 的团（一列列正文）合起来的外框；零星墨点、页码都不算
+    tall = [k for k in range(1, n2) if s2[k][3] > 80 and not any(c['k'] == k for c in cands[:1])]
+    if not tall: return a, None, cands
+    xs0 = min(s2[k][0] for k in tall); ys0 = min(s2[k][1] for k in tall)
+    xs1 = max(s2[k][0] + s2[k][2] for k in tall); ys1 = max(s2[k][1] + s2[k][3] for k in tall)
+    body = [int(xs0 + 4), int(ys0 + 12), int(xs1 - xs0 - 8), int(ys1 - ys0 - 24)]
     for c in cands: c.pop('k')
     return a, body, cands
 if __name__ == '__main__':
