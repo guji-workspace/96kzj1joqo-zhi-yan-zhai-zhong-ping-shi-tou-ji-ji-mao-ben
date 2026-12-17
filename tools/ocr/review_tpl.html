@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>己卯本第1册校对</title>
+<style>
+body{margin:0;font-family:"Microsoft YaHei",sans-serif;background:#f6f3ec;color:#222}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ccc;padding:8px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;z-index:5}
+button{font:inherit;padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}button.on{background:#2b5d8a;color:#fff;border-color:#2b5d8a}
+select,input{font:inherit;padding:3px 6px}
+#page{display:flex;flex-direction:row-reverse;justify-content:center;gap:14px;padding:14px;overflow-x:auto}
+.col{display:flex;gap:2px}.col img{height:1000px;background:#fff}.txt{position:relative;width:30px;height:1000px}
+.ch{position:absolute;left:0;width:30px;text-align:center;font:24px/1 "MingLiU","PMingLiU","SimSun",serif;cursor:pointer;border-radius:3px}
+.ch.异{background:#ffe0a3}.ch.疑{background:#ffc4bd}.ch.done{background:#c9ecc4}
+#pop{position:absolute;display:none;background:#fff;border:1px solid #666;box-shadow:0 4px 14px #0003;padding:10px;z-index:10;max-width:280px}
+#pop button{font:22px "MingLiU",serif;margin:2px}
+.row{display:flex;gap:12px;align-items:center;background:#fff;margin:8px 14px;padding:8px;border-radius:6px;flex-wrap:wrap}
+.thumb{width:64px;height:64px;background-repeat:no-repeat;border:1px solid #bbb;cursor:pointer;background-color:#fff}
+.big{font:30px "MingLiU",serif}.row img{max-height:240px;max-width:180px;border:1px solid #bbb;background:#fff}
+.hint{color:#666;font-size:13px;margin:8px 14px}
+</style></head><body>
+<header><button data-tab="t" class="on">正文</button><button data-tab="s">俗字对照</button><button data-tab="n">旁改</button>
+<span id="nav"><button id="prev">上一页</button> <select id="sel"></select> <button id="next">下一页</button> <button id="ok">本页看完了</button></span>
+<span id="stat"></span><button id="exp">导出校对结果</button><label>导入 <input type="file" id="imp" accept=".json"></label></header>
+<div id="main"></div><div id="pop"></div>
+<script>
+const D=/*DATA*/null, KEY='jimao-v1-review';
+let S=JSON.parse(localStorage.getItem(KEY)||'{"c":{},"pairs":{},"notes":{},"pages":{}}');
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(S));stat()};
+const $=s=>document.querySelector(s), el=(t,a={},...c)=>{const e=document.createElement(t);Object.assign(e,a);e.append(...c);return e};
+const pages={};for(const k in D.cols){const[p,c]=k.split('-').map(Number);(pages[p]=pages[p]||[]).push([c,k])}
+const P=Object.keys(pages).map(Number).sort((a,b)=>a-b);let cur=0,tab='t';
+P.forEach((p,i)=>$('#sel').add(new Option('第 '+p+' 页',i)));
+function stat(){const n=Object.keys(S.pages).filter(k=>S.pages[k]).length;$('#stat').textContent=`看完 ${n}/${P.length} 页，改过或确认 ${Object.keys(S.c).length} 字`}
+function pop(e,k,i,span){const x=D.cols[k].chars[i],box=$('#pop');box.innerHTML='';
+ const set=v=>{if(v===null)delete S.c[k+'-'+i];else S.c[k+'-'+i]={from:x[0],to:v};save();paint(span,k,i);box.style.display='none'};
+ box.append(el('div',{textContent:`机器：${x[0]}　参校本：${x[2]||'（无）'}`}));
+ [x[0],...x[3]].forEach(v=>box.append(el('button',{textContent:v,onclick:()=>set(v)})));
+ const inp=el('input',{size:8,placeholder:'自己填'});
+ box.append(el('div',{},inp,el('button',{textContent:'确定',onclick:()=>set(inp.value)})),
+  el('div',{},el('button',{textContent:'删掉这个字',onclick:()=>set('')}),el('button',{textContent:'撤销',onclick:()=>set(null)})),
+  el('div',{className:'hint',textContent:'漏字时在“自己填”里把这一字和漏掉的字一起写上。'}));
+ box.style.display='block';box.style.left=Math.min(e.pageX+12,innerWidth+scrollX-300)+'px';box.style.top=e.pageY+'px'}
+function paint(span,k,i){const x=D.cols[k].chars[i],v=S.c[k+'-'+i];span.textContent=v?(v.to||'×'):x[0];span.className='ch '+(v?'done':(x[1]=='ok'?'':x[1]))}
+function text(){const m=$('#main');m.innerHTML='';m.append(el('div',{className:'hint',textContent:'从右往左读。红色：图像几路意见不一，请看图定。黄色：图像三路一致但和参校本不同，可能是异文、本书写法或认错。无底色的也可以点开改。'}));
+ const pg=el('div',{id:'page'});pages[P[cur]].sort((a,b)=>a[0]-b[0]).forEach(([c,k])=>{const d=D.cols[k],t=el('div',{className:'txt'});
+  d.chars.forEach((x,i)=>{const s=el('span',{title:x[2]?'参校本：'+x[2]:''});paint(s,k,i);s.style.top=((x[4][0]+x[4][1])/2*1000-12)+'px';s.onclick=e=>{e.stopPropagation();pop(e,k,i,s)};t.append(s)});
+  const im=el('img',{src:`img/${d.img}.jpg`,loading:'lazy',width:Math.round(d.ar*1000),height:1000});pg.append(el('div',{className:'col',id:'c'+k},im,t))});
+ m.append(pg);$('#sel').value=cur;$('#ok').className=S.pages[P[cur]]?'on':''}
+function thumb(k,i){const d=D.cols[k],y=d.chars[i][4],h=Math.max(y[1]-y[0],.02),sc=56/(h*1000),w=d.ar*1000*sc;
+ const t=el('div',{className:'thumb',title:'点开看整页'});t.style.backgroundImage=`url(img/${d.img}.jpg)`;t.style.backgroundSize=`${w}px ${1000*sc}px`;t.style.backgroundPosition=`${(64-w)/2}px ${4-y[0]*1000*sc}px`;
+ t.onclick=()=>{cur=P.indexOf(Number(k.split('-')[0]));show('t');document.getElementById('c'+k).scrollIntoView({inline:'center'})};return t}
+function choose(store,key,opts){const w=el('span');opts.forEach(o=>{const b=el('button',{textContent:o,className:S[store][key]===o?'on':''});b.onclick=()=>{S[store][key]=S[store][key]===o?undefined:o;save();[...w.children].forEach(c=>c.className=c.textContent===S[store][key]?'on':'')};w.append(b)});return w}
+function pairs(){const m=$('#main');m.innerHTML='';const G={};for(const k in D.cols)D.cols[k].chars.forEach((x,i)=>{if(x[1]=='异'&&x[2]){(G[x[0]+'／'+x[2]]=G[x[0]+'／'+x[2]]||[]).push([k,i])}});
+ m.append(el('div',{className:'hint',textContent:'左边是三路图像读出的字，右边是参校本的字。按出现次数排。请看小图判断：本书写法（字就是参校本的字，只是写法不同）、异文（底本确实是另一个字）、认错（机器读错了）。'}));
+ Object.entries(G).sort((a,b)=>b[1].length-a[1].length).forEach(([key,l])=>{const r=el('div',{className:'row'},el('span',{className:'big',textContent:key}),el('span',{textContent:l.length+' 处'}),choose('pairs',key,['本书写法','异文','认错','不一定']));l.slice(0,10).forEach(([k,i])=>r.append(thumb(k,i)));m.append(r)})}
+function notes(){const m=$('#main');m.innerHTML='';m.append(el('div',{className:'hint',textContent:'检测器找到的旁改小字，可能有误报和遗漏。候选字来自参校本附近，只能当提示。'}));
+ D.notes.forEach((n,j)=>{const d=D.cols[n.k],[p,c]=n.k.split('-');const ctx=d.chars.map(x=>x[0]);
+  const inp=el('input',{size:8,placeholder:'自己填',value:(S.notes[j]||{}).v||''});const set=v=>{S.notes[j]={v};inp.value=v;save()};inp.onchange=()=>set(inp.value);
+  const r=el('div',{className:'row'},el('img',{src:`img/side${String(j).padStart(3,'0')}.png`,loading:'lazy'}),thumb(n.k,Math.min(n.at,ctx.length-1)),
+   el('span',{textContent:`页 ${p} 列 ${c}：${ctx.slice(Math.max(0,n.at-4),n.at).join('')}【${ctx[n.at]||''}】${ctx.slice(n.at+1,n.at+5).join('')}`}),
+   el('span',{textContent:'机器认：'+(n.free||'（空）')}));
+  n.cands.forEach(v=>r.append(el('button',{textContent:v,onclick:()=>set(v)})));r.append(inp,el('button',{textContent:'不是旁改',onclick:()=>set('（不是旁改）')}));m.append(r)})}
+function show(t){tab=t;$('#pop').style.display='none';document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab==t?'on':'');$('#nav').style.display=t=='t'?'':'none';({t:text,s:pairs,n:notes})[t]();scrollTo(0,0)}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+$('#prev').onclick=()=>{cur=Math.max(0,cur-1);show('t')};$('#next').onclick=()=>{cur=Math.min(P.length-1,cur+1);show('t')};$('#sel').onchange=e=>{cur=+e.target.value;show('t')};
+$('#ok').onclick=()=>{S.pages[P[cur]]=!S.pages[P[cur]];save();$('#ok').className=S.pages[P[cur]]?'on':''};
+$('#pop').onclick=e=>e.stopPropagation();document.body.onclick=()=>$('#pop').style.display='none';
+$('#exp').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'})),download:'己卯本第1册校对结果.json'});a.click()};
+$('#imp').onchange=async e=>{S=JSON.parse(await e.target.files[0].text());save();show(tab)};
+stat();show('t');
+</script></body></html>
