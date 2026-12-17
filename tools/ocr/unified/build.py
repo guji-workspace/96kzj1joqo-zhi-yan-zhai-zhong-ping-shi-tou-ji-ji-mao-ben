@@ -142,6 +142,29 @@ for fn, sec, tier, lv in (('抽检_V黄格.tsv', 'V', '黄格抽检', 'ai'), ('�
         col, pos, ch, ref, d = v5cell(r['位置'])
         add(5, sec, col, pos, ch, ref, tier, lv, dict(kind='v5sheet', path=V5 + '/sheets/' + m.group(1), gi=int(m.group(2)) - 1), dict(orig=d.get('x', ''), clear=d.get('o', '')))
 
+# ---------------- v5 夹批小字（整列）----------------
+import random as _rnd
+NM = json.load(open(V5 + '/夹批小字/nmeta.json'))
+NT = tsv(V5 + '/夹批小字/夹批小字_三稿.tsv')
+NP = tsv(V5 + '/夹批小字/夹批小字_待审.tsv')
+def _txt(s): return ' / '.join(x for x in s.split('/') if x)
+def note_add(k, text, sec, tier, lv):
+    m = NM[k]
+    ref = ''
+    add(5, sec, '%d-%d' % (m['page'], m['col'] + 1), 0, _txt(text), ref, tier, lv, dict(kind='note', k=k), dict(nt=1))
+pend_k = set()
+for r in NP:
+    k = int(r['序号']); pend_k.add(k)
+    note_add(k, r['助手读法'], 'P', '夹批待人审(整列)', 'pending')
+TXT = '夹批小字(/分隔各段，按图上所写)'
+_ai = [r for r in NT if r['级别'] == 'ai' and r['状态'].startswith('助手看图') and int(r['序号']) not in pend_k and r[TXT].strip()]
+_au = [r for r in NT if r['级别'] == 'auto']
+_rg = _rnd.Random(20261217)
+for r in sorted(_rg.sample(_ai, 60), key=lambda r: int(r['序号'])):
+    note_add(int(r['序号']), r[TXT], 'V', '夹批看图抽检(整列)', 'ai')
+for r in sorted(_rg.sample(_au, 30), key=lambda r: int(r['序号'])):
+    note_add(int(r['序号']), r[TXT], 'A', '夹批机器一致抽检(整列)', 'auto')
+
 # ---------------- tiles ----------------
 cache = {}
 def load(p):
@@ -283,7 +306,48 @@ def v5sheet_tile(it):
         d.rectangle((1, int(ys.min()), comp.width - 2, int(ys.max())), outline=(220, 30, 30), width=2)
     return fit(comp)
 
-fns = dict(v5sheet=v5sheet_tile, col=col_tile, v1col=v1_tile, v3panel=v3panel_tile, v3sheet=v3sheet_tile, v4sheet=v4sheet_tile)
+
+import math
+sys.path.insert(0, W0)
+import notegrid
+NTW, NTH, NCOLS, NROWS = 780, 470, 2, 5
+SPECIAL = {313, 367, 369, 401, 408, 419}
+def note_tile(it):
+    m = NM[it['tile']['k']]; p = m['page']
+    g = notegrid.page(p)
+    if p in SPECIAL:
+        xa, xb = 0, 827
+    else:
+        x1, pt = notegrid.grid(g)
+        xc = x1 - pt * m['col']; hw = 1.6 * pt
+        xa, xb = int(xc - hw), int(xc + hw)
+    ya, yb = int(max(0, m['y0'] - 6)), int(min(g.height, m['y1'] + 6))
+    w, H = xb - xa, yb - ya
+    best = None
+    for k in range(1, 5):
+        s_ = min(2.2, (NTW - 6 * (k - 1)) / (k * w), (NTH - 22) * k / (H + 4 * k))
+        if best is None or s_ > best[0] + 1e-6: best = (s_, k)
+    sc, k = best
+    segh = int(math.ceil(H / k))
+    sw = int(w * sc); sh = int(segh * sc)
+    tile = Image.new('RGB', (NTW, NTH), (255, 255, 255)); d = ImageDraw.Draw(tile)
+    for i in range(k):
+        y0 = ya + i * segh; y1 = min(yb, y0 + segh)
+        crop = Image.new('L', (w, segh), 255)
+        sub = g.crop((max(xa, 0), y0, min(xb, g.width), y1))
+        crop.paste(sub, (max(0, -xa), 0))
+        crop = crop.resize((sw, sh), Image.LANCZOS).convert('RGB')
+        ox = i * (sw + 6)
+        tile.paste(crop, (ox, 20))
+        d.text((ox + 2, 3), '第%d段' % (i + 1) if k > 1 else '', fill=(0, 0, 160))
+        d.rectangle((ox, 20, ox + sw - 1, 20 + sh - 1), outline=(190, 190, 190))
+        for yy in (m['y0'] + 20, m['y1'] - 20):
+            if y0 <= yy <= y1:
+                Y = 20 + int((yy - y0) * sc)
+                d.line((ox, Y, ox + 8, Y), fill=(220, 30, 30), width=2); d.line((ox + sw - 9, Y, ox + sw - 1, Y), fill=(220, 30, 30), width=2)
+    return tile
+
+fns = dict(note=note_tile, v5sheet=v5sheet_tile, col=col_tile, v1col=v1_tile, v3panel=v3panel_tile, v3sheet=v3sheet_tile, v4sheet=v4sheet_tile)
 # v4 sheets are jpg RGB with red boxes -> load as RGB not L; handle
 def load(p, _c=cache):
     if p not in _c:
@@ -293,7 +357,7 @@ def load(p, _c=cache):
 
 # order: section P first (vol order), then V, then A
 secord = {'P': 0, 'V': 1, 'A': 2}
-items.sort(key=lambda it: (secord[it['sec']], it['vol'], it['col'].split('-')[0].zfill(4), it['col'].split('-')[1].zfill(3), it['pos']))
+items.sort(key=lambda it: (secord[it['sec']], it.get('nt', 0), it['vol'], it['col'].split('-')[0].zfill(4), it['col'].split('-')[1].zfill(3), it['pos']))
 seen = set(); uniq = []
 for it in items:
     key = (it['sec'], it['vol'], it['col'], it['pos'], it['tier'])
@@ -312,21 +376,38 @@ for it in items:
 print('items', len(items), 'tiled', len(ok), file=sys.stderr)
 
 per = COLS * ROWS
-nsheets = (len(ok) + per - 1) // per
+main = [(im, it) for im, it in zip(tiles, ok) if not it.get('nt')]
+nts = [(im, it) for im, it in zip(tiles, ok) if it.get('nt')]
+nsheets = (len(main) + per - 1) // per
 for si in range(nsheets):
     sh = Image.new('RGB', (COLS * TW, ROWS * TH), (255, 255, 255))
     for k in range(per):
         i = si * per + k
-        if i >= len(ok): break
-        im = tiles[i]; gx, gy = k % COLS, k // COLS
+        if i >= len(main): break
+        im = main[i][0]; gx, gy = k % COLS, k // COLS
         sh.paste(im, (gx * TW + (TW - im.width) // 2, gy * TH))
     sh.save('%s/sheets/s%02d.jpg' % (OUT, si), quality=72, optimize=True)
+nper = NCOLS * NROWS
+for si in range((len(nts) + nper - 1) // nper):
+    sh = Image.new('RGB', (NCOLS * NTW, NROWS * NTH), (255, 255, 255))
+    for k in range(nper):
+        i = si * nper + k
+        if i >= len(nts): break
+        sh.paste(nts[i][0], ((k % NCOLS) * NTW, (k // NCOLS) * NTH))
+    sh.save('%s/sheets/n%02d.jpg' % (OUT, si), quality=80, optimize=True)
+def mkid(it):
+    return '%d_%s_%d_%s' % (it['vol'], it['col'], it['pos'], hashlib.md5((it['sec'] + it['tier']).encode()).hexdigest()[:3])
 data = []
-for i, it in enumerate(ok):
+for i, (im, it) in enumerate(main):
     si, k = divmod(i, per)
     d = {k2: v for k2, v in it.items() if k2 != 'tile'}
-    d['id'] = '%d_%s_%d_%s' % (it['vol'], it['col'], it['pos'], hashlib.md5((it['sec'] + it['tier']).encode()).hexdigest()[:3])
-    d['s'] = si; d['k'] = k
+    d['id'] = mkid(it); d['s'] = si; d['k'] = k
     data.append(d)
-json.dump(dict(tw=TW, th=TH, cols=COLS, rows=ROWS, items=data), open(OUT + '/data.json', 'w'), ensure_ascii=False)
-print(collections.Counter((d['vol'], d['sec']) for d in data), file=sys.stderr)
+for i, (im, it) in enumerate(nts):
+    si, k = divmod(i, nper)
+    d = {k2: v for k2, v in it.items() if k2 != 'tile'}
+    d['id'] = mkid(it); d['s'] = si; d['k'] = k
+    data.append(d)
+ids = [d['id'] for d in data]; assert len(ids) == len(set(ids)), 'dup ids'
+json.dump(dict(tw=TW, th=TH, cols=COLS, rows=ROWS, ntw=NTW, nth=NTH, ncols=NCOLS, nrows=NROWS, items=data), open(OUT + '/data.json', 'w'), ensure_ascii=False)
+print(collections.Counter((d['vol'], d['sec'], bool(d.get('nt'))) for d in data), file=sys.stderr)
