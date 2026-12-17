@@ -119,6 +119,29 @@ v4rows('待审图册', '待审图册_索引.tsv', 'P', '待人审', 'pending')
 v4rows('抽检V-助手看图随机100', '抽检V-助手看图随机100_索引.tsv', 'V', '助手看图抽检', 'ai')
 v4rows('抽检A-自动档随机100', '抽检A-自动档随机100_索引.tsv', 'A', '自动档抽检', 'auto')
 
+
+# ---------------- v5 ----------------
+V5 = P + '/jimao-v5-review'
+dec5 = json.load(open(V5 + '/第二轮/decisions_v2.json'))
+def v5cell(posstr):
+    d = dec5.get(posstr) or {}
+    col, pos = posstr.split('#')
+    return col, int(pos), d.get('ch', ''), (d.get('r') or ''), d
+def v5old(n):
+    return dict(kind='v5sheet', path=V5 + '/sheets/待审图册/p%02d.png' % (n // 36), gi=n % 36)
+for r in tsv(V5 + '/第二轮/待审清单_第二轮.tsv'):
+    col, pos, ch, ref, d = v5cell(r['位置'])
+    add(5, 'P', col, pos, ch, ref, '待人审', 'pending', v5old(int(list(r.values())[-1])), dict(orig=d.get('x', ''), clear=d.get('o', '')))
+for r in tsv(V5 + '/第二轮/低把握_建议优先抽检.tsv'):
+    col, pos, ch, ref, d = v5cell(r['位置'])
+    add(5, 'V', col, pos, ch, ref, '低把握(优先抽检)', 'ai', v5old(int(list(r.values())[-1])), dict(orig=d.get('x', ''), clear=d.get('o', '')))
+import re as _re
+for fn, sec, tier, lv in (('抽检_V黄格.tsv', 'V', '黄格抽检', 'ai'), ('抽检_A三方一致.tsv', 'A', 'A三方一致抽检', 'auto'), ('抽检_B二方一致.tsv', 'A', 'B二方一致抽检', 'auto'), ('抽检_C仅AN一致.tsv', 'A', 'C仅两读一致抽检', 'auto')):
+    for r in tsv(V5 + '/' + fn):
+        m = _re.match(r'(\S+) 第(\d+)格', r['图册'])
+        col, pos, ch, ref, d = v5cell(r['位置'])
+        add(5, sec, col, pos, ch, ref, tier, lv, dict(kind='v5sheet', path=V5 + '/sheets/' + m.group(1), gi=int(m.group(2)) - 1), dict(orig=d.get('x', ''), clear=d.get('o', '')))
+
 # ---------------- tiles ----------------
 cache = {}
 def load(p):
@@ -243,12 +266,29 @@ def v4sheet_tile(it):
     comp = im.crop((x0, y0, int(x0 + tw), int(y0 + th - 32)))
     return fit(comp.convert('RGB'))
 
-fns = dict(col=col_tile, v1col=v1_tile, v3panel=v3panel_tile, v3sheet=v3sheet_tile, v4sheet=v4sheet_tile)
+
+def v5sheet_tile(it):
+    t = it['tile']
+    im = load(t['path'])
+    gx, gy = t['gi'] % 6, t['gi'] // 6
+    tw, th = im.width / 6.0, 248
+    x0 = int(gx * tw) + 1; y0 = gy * th + 44
+    comp = im.crop((x0, y0, int((gx + 1) * tw) - 1, (gy + 1) * th)).convert('RGB')
+    import numpy as _np
+    a = _np.array(comp)[:, :14].astype(int)
+    red = ((a[:, :, 0] > 170) & (a[:, :, 1] < 90) & (a[:, :, 2] < 90)).sum(1) > 0
+    ys = _np.where(red)[0]
+    if len(ys) >= 2:
+        d = ImageDraw.Draw(comp)
+        d.rectangle((1, int(ys.min()), comp.width - 2, int(ys.max())), outline=(220, 30, 30), width=2)
+    return fit(comp)
+
+fns = dict(v5sheet=v5sheet_tile, col=col_tile, v1col=v1_tile, v3panel=v3panel_tile, v3sheet=v3sheet_tile, v4sheet=v4sheet_tile)
 # v4 sheets are jpg RGB with red boxes -> load as RGB not L; handle
 def load(p, _c=cache):
     if p not in _c:
         im = Image.open(p)
-        _c[p] = im.convert('RGB') if (p.endswith('.jpg') and '/jimao-v4-review/' in p) else im.convert('L')
+        _c[p] = im.convert('RGB') if ((p.endswith('.jpg') and '/jimao-v4-review/' in p) or '/jimao-v5-review/' in p) else im.convert('L')
     return _c[p]
 
 # order: section P first (vol order), then V, then A

@@ -50,9 +50,16 @@ for k, v in c4.items():
     lvl = {'auto': 'auto', 'ai': 'ai', 'pending': 'pending'}[v['lv']]
     out.append(dict(vol=4, col=col, pos=int(pos), ch=v['ch'], lvl=lvl, tier=v.get('tier', ''), ref=v.get('r') or '', src=v.get('src', '')))
 
+# ---- v5: 第二轮账本（主行）
+dec5 = json.load(open(P + '/jimao-v5-review/第二轮/decisions_v2.json'))
+for k, v in dec5.items():
+    if v.get('stream') != 'main': continue
+    col, pos = k.split('#')
+    out.append(dict(vol=5, col=col, pos=int(pos), ch=v['ch'], lvl=v['level'], tier=v.get('tier', ''), ref=v.get('r') or '', src=v.get('src', '')))
+
 with open('/home/user/work/out/ledger.jsonl', 'w', encoding='utf-8') as f:
     for o in out: f.write(json.dumps(o, ensure_ascii=False) + '\n')
 cnt = collections.Counter((o['vol'], o['lvl']) for o in out)
-for v in (1, 2, 3, 4):
+for v in (1, 2, 3, 4, 5):
     print(v, sum(n for (vv, l), n in cnt.items() if vv == v), {l: n for (vv, l), n in cnt.items() if vv == v})
 print(len(out))
