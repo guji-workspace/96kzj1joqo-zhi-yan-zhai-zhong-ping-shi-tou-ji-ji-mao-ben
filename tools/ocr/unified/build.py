@@ -191,6 +191,7 @@ _lay = {}
 def v1_layout(pg):
     if pg not in _lay: _lay[pg] = json.load(open('/home/user/jimao/版面/第1册/第二步-分列/%03d_step2.json' % pg))
     return _lay[pg]
+RS1 = {k: v for k, v in json.load(open(W0 + '/refit3_v1.json')).items() if v}
 A_PAD, B_PAD = 18, 22
 def v1_tile(it):
     t = it['tile']; col = t['col']; pos = t['pos']
@@ -203,6 +204,9 @@ def v1_tile(it):
     f0, f1 = ch[pos][4]
     hs = sorted(y1 - y0 for y0, y1 in (x[4] for x in ch)); pitch = hs[len(hs) // 2] * H
     y0 = a + f0 * H; y1 = a + f1 * H; cy = (y0 + y1) / 2
+    rs = RS1.get(col)
+    if rs and len(rs['bd']) == len(ch) + 1:   # 12-18: ink-aligned cell boxes (refit3)
+        y0, y1 = rs['bd'][pos], rs['bd'][pos + 1]; cy = (y0 + y1) / 2; pitch = rs['pitch']
     top = cy - pitch * 3.6; bot = cy + pitch * 3.6
     x0 = int(min(cc['left'])) - 8; x1 = int(max(cc['right'])) + 8
     top_i, bot_i = int(top), int(bot)
@@ -402,6 +406,7 @@ for i, (im, it) in enumerate(main):
     si, k = divmod(i, per)
     d = {k2: v for k2, v in it.items() if k2 != 'tile'}
     d['id'] = mkid(it); d['s'] = si; d['k'] = k
+    if it['vol'] == 1 and it['tile'].get('kind') == 'v1col' and it['col'] in RS1: d['rv'] = 1
     data.append(d)
 for i, (im, it) in enumerate(nts):
     si, k = divmod(i, nper)
@@ -409,5 +414,5 @@ for i, (im, it) in enumerate(nts):
     d['id'] = mkid(it); d['s'] = si; d['k'] = k
     data.append(d)
 ids = [d['id'] for d in data]; assert len(ids) == len(set(ids)), 'dup ids'
-json.dump(dict(tw=TW, th=TH, cols=COLS, rows=ROWS, ntw=NTW, nth=NTH, ncols=NCOLS, nrows=NROWS, items=data), open(OUT + '/data.json', 'w'), ensure_ascii=False)
+json.dump(dict(rv_t='2026-12-18T03:44:00Z', tw=TW, th=TH, cols=COLS, rows=ROWS, ntw=NTW, nth=NTH, ncols=NCOLS, nrows=NROWS, items=data), open(OUT + '/data.json', 'w'), ensure_ascii=False)
 print(collections.Counter((d['vol'], d['sec'], bool(d.get('nt'))) for d in data), file=sys.stderr)
