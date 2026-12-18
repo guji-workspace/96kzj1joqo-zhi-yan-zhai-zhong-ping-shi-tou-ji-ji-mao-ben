@@ -191,6 +191,7 @@ _lay = {}
 def v1_layout(pg):
     if pg not in _lay: _lay[pg] = json.load(open('/home/user/jimao/版面/第1册/第二步-分列/%03d_step2.json' % pg))
     return _lay[pg]
+SEGBAD = set(json.load(open(W0 + '/segbad.json'))['cols'])
 RS1 = {k: v for k, v in json.load(open(W0 + '/refit3_v1.json')).items() if v}
 A_PAD, B_PAD = 18, 22
 def v1_tile(it):
@@ -351,6 +352,45 @@ def note_tile(it):
                 d.line((ox, Y, ox + 8, Y), fill=(220, 30, 30), width=2); d.line((ox + sw - 9, Y, ox + sw - 1, Y), fill=(220, 30, 30), width=2)
     return tile
 
+# ---- 12-18: high-res tiles for vol1 from 国图 jp2 spreads (aligned, 3x of A coords) ----
+sys.path.insert(0, '/tmp/ia')
+import align_hi, numpy as _np
+MAP1 = {int(k): v for k, v in json.load(open(W0 + '/map_v1.json')).items() if v[1]}
+HTW, HTH, HCOLS, HROWS = 400, 500, 3, 4
+_nc = {}
+def n_page(p):
+    if p not in _nc:
+        _nc.clear()
+        n, idx, side = MAP1[p]
+        out, inl, A = align_hi.align(p, idx, side, 3.0)
+        _nc[p] = (out, inl)
+    return _nc[p]
+def hi_tile(it):
+    t = it['tile']; col = t['col']; pos = t['pos']
+    pg, ci = [int(x) for x in col.split('-')]
+    if pg not in MAP1: return None
+    rs = RS1.get(col)
+    ch = D1['cols'][col]['chars']
+    lay = v1_layout(pg); cc = lay['cols_right_to_left'][ci - 1]
+    if rs and len(rs['bd']) == len(ch) + 1:
+        y0, y1 = rs['bd'][pos], rs['bd'][pos + 1]; pitch = rs['pitch']
+    else:
+        a = lay['body'][1] - 22.5; f0, f1 = ch[pos][4]; y0 = a + f0 * 918; y1 = a + f1 * 918; pitch = 29.0
+    out, inl = n_page(pg)
+    if inl < 60: return None
+    x0 = float(_np.median(cc['left'])); x1 = float(_np.median(cc['right'])); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2
+    pitch = min(max(pitch, 26.0), 34.0)
+    hw, hh = 76, pitch * 3.6
+    S = 3.0
+    xa, xb, ya, yb = int((cx - hw) * S), int((cx + hw) * S), int((cy - hh) * S), int((cy + hh) * S)
+    canvas = _np.full((yb - ya, xb - xa), 255, _np.uint8)
+    sx0, sx1, sy0, sy1 = max(0, xa), min(out.shape[1], xb), max(0, ya), min(out.shape[0], yb)
+    if sx1 > sx0 and sy1 > sy0: canvas[sy0 - ya:sy1 - ya, sx0 - xa:sx1 - xa] = out[sy0:sy1, sx0:sx1]
+    comp = Image.fromarray(canvas).convert('RGB'); d = ImageDraw.Draw(comp)
+    d.rectangle((int((x0 + 3 - (cx - hw)) * S), int((y0 - (cy - hh)) * S), int((x1 - 3 - (cx - hw)) * S), int((y1 - (cy - hh)) * S)), outline=(220, 30, 30), width=2)
+    sc = min(HTW / comp.width, HTH / comp.height)
+    return comp.resize((max(1, int(comp.width * sc)), max(1, int(comp.height * sc))), Image.LANCZOS)
+
 fns = dict(note=note_tile, v5sheet=v5sheet_tile, col=col_tile, v1col=v1_tile, v3panel=v3panel_tile, v3sheet=v3sheet_tile, v4sheet=v4sheet_tile)
 # v4 sheets are jpg RGB with red boxes -> load as RGB not L; handle
 def load(p, _c=cache):
@@ -377,6 +417,9 @@ for it in items:
         print('ERR', it['vol'], it['col'], it['pos'], e, file=sys.stderr); im = None
     if im is None: continue
     tiles.append(im); ok.append(it)
+    if it['vol'] == 1 and it['tile'].get('kind') == 'v1col':
+        try: it['_hi'] = hi_tile(it)
+        except Exception as e: print('HIERR', it['col'], it['pos'], e, file=sys.stderr); it['_hi'] = None
 print('items', len(items), 'tiled', len(ok), file=sys.stderr)
 
 per = COLS * ROWS
@@ -399,20 +442,32 @@ for si in range((len(nts) + nper - 1) // nper):
         if i >= len(nts): break
         sh.paste(nts[i][0], ((k % NCOLS) * NTW, (k // NCOLS) * NTH))
     sh.save('%s/sheets/n%02d.jpg' % (OUT, si), quality=80, optimize=True)
+his = [it for it in ok if it.get('_hi') is not None]
+hper = HCOLS * HROWS
+for si in range((len(his) + hper - 1) // hper):
+    sh = Image.new('RGB', (HCOLS * HTW, HROWS * HTH), (255, 255, 255))
+    for k in range(hper):
+        i = si * hper + k
+        if i >= len(his): break
+        im = his[i]['_hi']; sh.paste(im, ((k % HCOLS) * HTW + (HTW - im.width) // 2, (k // HCOLS) * HTH))
+    sh.save('%s/sheets/h%02d.jpg' % (OUT, si), quality=82, optimize=True)
+HI = {id(it): divmod(i, hper) for i, it in enumerate(his)}
 def mkid(it):
     return '%d_%s_%d_%s' % (it['vol'], it['col'], it['pos'], hashlib.md5((it['sec'] + it['tier']).encode()).hexdigest()[:3])
 data = []
 for i, (im, it) in enumerate(main):
     si, k = divmod(i, per)
-    d = {k2: v for k2, v in it.items() if k2 != 'tile'}
+    d = {k2: v for k2, v in it.items() if k2 not in ('tile', '_hi')}
     d['id'] = mkid(it); d['s'] = si; d['k'] = k
     if it['vol'] == 1 and it['tile'].get('kind') == 'v1col' and it['col'] in RS1: d['rv'] = 1
+    if '%d:%s' % (it['vol'], it['col']) in SEGBAD: d['seg'] = 1
+    if id(it) in HI: d['hs'], d['hk'] = HI[id(it)]
     data.append(d)
 for i, (im, it) in enumerate(nts):
     si, k = divmod(i, nper)
-    d = {k2: v for k2, v in it.items() if k2 != 'tile'}
+    d = {k2: v for k2, v in it.items() if k2 not in ('tile', '_hi')}
     d['id'] = mkid(it); d['s'] = si; d['k'] = k
     data.append(d)
 ids = [d['id'] for d in data]; assert len(ids) == len(set(ids)), 'dup ids'
-json.dump(dict(rv_t='2026-12-18T03:44:00Z', tw=TW, th=TH, cols=COLS, rows=ROWS, ntw=NTW, nth=NTH, ncols=NCOLS, nrows=NROWS, items=data), open(OUT + '/data.json', 'w'), ensure_ascii=False)
+json.dump(dict(rv_t='2026-12-18T03:44:00Z', htw=HTW, hth=HTH, hcols=HCOLS, tw=TW, th=TH, cols=COLS, rows=ROWS, ntw=NTW, nth=NTH, ncols=NCOLS, nrows=NROWS, items=data), open(OUT + '/data.json', 'w'), ensure_ascii=False)
 print(collections.Counter((d['vol'], d['sec'], bool(d.get('nt'))) for d in data), file=sys.stderr)
